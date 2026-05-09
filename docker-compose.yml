@@ -1,0 +1,48 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: webhookcatch-backend:latest
+    container_name: webhookcatch-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - webhookcatch-data:/app/data
+    environment:
+      - DATABASE_URL=sqlite+aiosqlite:///./data/webhookcatch.db
+      - SECRET_KEY=change-me-in-production-use-random-32-char-string
+      - API_PREFIX=/api/v1
+      - CORS_ORIGINS=["http://localhost","http://localhost:80","http://localhost:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - webhookcatch-network
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    image: webhookcatch-frontend:latest
+    container_name: webhookcatch-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - webhookcatch-network
+
+networks:
+  webhookcatch-network:
+    driver: bridge
+
+volumes:
+  webhookcatch-data:
+    driver: local
